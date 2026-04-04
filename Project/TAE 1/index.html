@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Student Evaluation System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <div class="bg-glow"></div>
+  <div class="container">
+    <header class="page-header">
+      <div class="header-icon">✦</div>
+      <h1>AI Student Evaluation System</h1>
+      <p>Fuzzy Logic Powered Assessment Dashboard</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-container">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="grid-2col">
+      <!-- 1. Student Evaluation Form -->
+      <section class="card form-panel">
+        <h2>Evaluate Student</h2>
+        
+        <div class="mode-toggle">
+          <button class="btn btn-sm mode-button active" onclick="setEvaluationMode('single')">Single Subject</button>
+          <button class="btn btn-sm mode-button" onclick="setEvaluationMode('overall')">Overall Status</button>
+        </div>
+
+        <!-- Single Form -->
+        <form action="{{ url_for('evaluate') }}" method="POST" id="single-eval-form" class="student-form">
+          <div class="form-grid">
+            <input type="text" name="name" placeholder="Student Name" required>
+            <input type="text" name="usn" placeholder="USN Number" required>
+            <select name="subject" required class="subject-select">
+              <option value="" disabled selected>Select Subject</option>
+              <option value="TOC">TOC</option>
+              <option value="AI">AI</option>
+              <option value="IOT">IOT</option>
+              <option value="EH">EH</option>
+              <option value="CFI">CFI</option>
+            </select>
+            <input type="text" name="section" placeholder="Section" required>
+            <input type="number" name="attendance" placeholder="Attendance (%)" min="0" max="100" step="any" required>
+            <input type="number" name="assignment" placeholder="Assignment (%)" min="0" max="100" step="any" required>
+            <input type="number" name="exam" placeholder="Exam (%)" min="0" max="100" step="any" required>
+          </div>
+          <button type="submit" class="btn-submit">Evaluate Single Subject</button>
+        </form>
+
+        <!-- Overall Form -->
+        <form action="{{ url_for('evaluate_overall') }}" method="POST" id="overall-eval-form" class="student-form hidden">
+          <div class="form-grid">
+            <input type="text" name="name" placeholder="Student Name" required>
+            <input type="text" name="usn" placeholder="USN Number" required>
+            <input type="text" name="section" placeholder="Section" required>
+            <input type="text" disabled placeholder="All Subjects (TOC, AI, IOT, EH, CFI)">
+          </div>
+          
+          <div class="overall-grid">
+            <div class="overall-row labels" style="margin-bottom: 5px;">
+              <span class="placeholder-text">Subject</span>
+              <span class="placeholder-text">Atnd (%)</span>
+              <span class="placeholder-text">Assgn (%)</span>
+              <span class="placeholder-text">Exam (%)</span>
+            </div>
+            
+            {% for sub in ['TOC', 'AI', 'IOT', 'EH', 'CFI'] %}
+            <div class="overall-row">
+              <span style="font-weight: 600; color: #fff; padding-top: 10px;">{{ sub }}</span>
+              <input type="number" name="attendance_{{ sub }}" placeholder="Atnd" min="0" max="100" step="any" required>
+              <input type="number" name="assignment_{{ sub }}" placeholder="Assgn" min="0" max="100" step="any" required>
+              <input type="number" name="exam_{{ sub }}" placeholder="Exam" min="0" max="100" step="any" required>
+            </div>
+            {% endfor %}
+          </div>
+          
+          <button type="submit" class="btn-submit" style="margin-top: 15px;">Evaluate Overall Performance</button>
+        </form>
+      </section>
+
+      <!-- 2. Evaluation Result -->
+      <section class="card result-panel">
+        <h2>Evaluation Result</h2>
+        {% if overall_result %}
+        <div class="result-box result-grade-{{ overall_result.grade | lower }}">
+          <h3>{{ overall_result.name }} <span class="usn">({{ overall_result.usn }})</span></h3>
+          <p class="result-subject">OVERALL EVALUATION • Section: {{ overall_result.section }}</p>
+          <div class="result-scores">
+            <span class="score-label">Overall Percentage</span>
+            <span class="score-value">{{ overall_result.percentage | round(2) }}%</span>
+            <span class="grade-badge grade-{{ overall_result.grade | lower }}">{{ overall_result.grade }}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>Sub</th>
+                    <th>Score</th>
+                    <th>Grade</th>
+                </tr>
+                {% for sub_score in overall_result.subjects %}
+                <tr>
+                    <td>{{ sub_score.subject }}</td>
+                    <td>{{ sub_score.score | round(2) }}</td>
+                    <td style="color: var(--grade-{{ sub_score.grade | lower }}); font-weight: bold;">{{ sub_score.grade }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+          </div>
+          <a href="{{ url_for('report') }}?usn={{ overall_result.usn }}" class="btn-pdf">Download PDF Report</a>
+        </div>
+        <script>
+            window.__LAST_RESULT_OVERALL__ = {{ overall_result | tojson | safe }};
+        </script>
+        {% elif result %}
+        <div class="result-box result-grade-{{ result.grade | lower }}">
+          <h3>{{ result.name }} <span class="usn">({{ result.usn }})</span></h3>
+          <p class="result-subject">Subject: {{ result.subject }} • Section: {{ result.section }}</p>
+          <div class="result-scores">
+            <span class="score-label">Final Score</span>
+            <span class="score-value">{{ result.score }}</span>
+            <span class="grade-badge grade-{{ result.grade | lower }}">{{ result.grade }}</span>
+          </div>
+          <a href="{{ url_for('report') }}?usn={{ result.usn }}" class="btn-pdf">Download PDF Report</a>
+        </div>
+        <!-- Data for Chart.js -->
+        <script>
+            window.__LAST_RESULT__ = {{ result | tojson | safe }};
+        </script>
+        {% elif search_result %}
+        <div class="result-box result-grade-{{ search_result.grade | lower }}">
+          <h3>{{ search_result.name }} <span class="usn">({{ search_result.usn }})</span></h3>
+          <p class="result-subject">Subject: {{ search_result.subject }} • Section: {{ search_result.section }}</p>
+          <div class="result-scores">
+            <span class="score-label">Final Score</span>
+            <span class="score-value">{{ search_result.score | round(2) }}</span>
+            <span class="grade-badge grade-{{ search_result.grade | lower }}">{{ search_result.grade }}</span>
+          </div>
+          <p class="stats-text">Attendance: {{ search_result.attendance }}% • Assignment: {{ search_result.assignment }}% • Exam: {{ search_result.exam }}%</p>
+          <div style="margin-top: 20px; display: flex; gap: 15px;">
+            <a href="{{ url_for('report') }}?usn={{ search_result.usn }}" class="btn-pdf">Download PDF Report</a>
+            
+            <form action="{{ url_for('delete_student', usn=search_result.usn) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you absolutely sure you want to completely delete this student record? This action cannot be undone.');">
+              <button type="submit" class="btn-pdf btn-delete">Delete Student</button>
+            </form>
+          </div>
+        </div>
+        <script>
+            window.__LAST_RESULT__ = {{ search_result | tojson | safe }};
+        </script>
+        {% else %}
+        <div class="placeholder-box">
+          <div class="icon-placeholder">📊</div>
+          <p class="placeholder-text">Enter student details and click Evaluate to see the results.</p>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- 3. Final Performance Chart -->
+    {% if overall_result or result or search_result %}
+    <section class="card">
+      <h2>Performance Chart</h2>
+      <div class="chart-wrap">
+        <canvas id="performanceChart"></canvas>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- 4. Graph Display (Fuzzy logic graphs) -->
+    <section class="card">
+      <h2>Fuzzy Logic Membership Functions</h2>
+      <div class="membership-gallery">
+        <div class="graph-card">
+          <img src="{{ url_for('membership_plot', var='attendance') }}" alt="Attendance Membership">
+          <p>Attendance Membership</p>
+        </div>
+        <div class="graph-card">
+          <img src="{{ url_for('membership_plot', var='assignment') }}" alt="Assignment Membership">
+          <p>Assignment Membership</p>
+        </div>
+        <div class="graph-card">
+          <img src="{{ url_for('membership_plot', var='exam') }}" alt="Exam Membership">
+          <p>Exam Membership</p>
+        </div>
+        <div class="graph-card">
+          <img src="{{ url_for('membership_plot', var='score') }}" alt="Final Grade Membership">
+          <p>Final Grade Membership</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Search & View Students Section -->
+    <div class="grid-2col">
+      <section class="card card-search">
+        <h2>Search Student</h2>
+        <form action="{{ url_for('search') }}" method="POST" class="search-form-inline">
+          <input type="text" name="usn" placeholder="Enter USN Number" required>
+          <button type="submit" class="btn-submit btn-sm">Search</button>
+        </form>
+        <div style="margin-top: 20px;">
+          <a href="{{ url_for('view_all_students') }}" class="btn-secondary">View All Students (Database View)</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Top 5 Students</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>USN</th>
+                <th>Subject</th>
+                <th>Score</th>
+                <th>Grade</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for student in top_students %}
+              <tr>
+                <td>{{ student.name }}</td>
+                <td>{{ student.usn }}</td>
+                <td>{{ student.subject }}</td>
+                <td>{{ student.score | round(2) }}</td>
+                <td><span class="grade-badge grade-{{ student.grade | lower }}">{{ student.grade }}</span></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="empty-row">No evaluations yet</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <footer class="page-footer">
+      <p>AI Project • Flask • SQLite • Fuzzy Logic • Created by Aditya Takit</p>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Database | Evaluation System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <div class="bg-glow"></div>
+  <div class="container">
+    <header class="page-header" style="padding: 30px; margin-bottom: 30px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div class="header-icon" style="margin-bottom: 0; font-size: 32px;">✦</div>
+            <h1 style="font-size: 2rem; margin-bottom: 0;">Complete Student Database</h1>
+        </div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <form action="{{ url_for('delete_all_students') }}" method="POST" onsubmit="return confirm('Are you sure you want to delete ALL records? This cannot be undone.');">
+                <button type="submit" class="btn-secondary" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.5);">🗑️ Delete All Records</button>
+            </form>
+            <a href="{{ url_for('index') }}" class="btn-secondary">← Back to Dashboard</a>
+        </div>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-container">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="card" id="all-students" style="margin-bottom: 50px;">
+      <h2>Database Directory ({{ students|length }} Entries)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>USN</th>
+              <th>Subject</th>
+              <th>Section</th>
+              <th>Attendance</th>
+              <th>Assignment</th>
+              <th>Exam</th>
+              <th>Score</th>
+              <th>Grade</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in students %}
+            <tr>
+              <td>{{ s.name }}</td>
+              <td><span style="font-family: monospace; color: #9ca3af;">{{ s.usn }}</span></td>
+              <td>{{ s.subject }}</td>
+              <td>{{ s.section }}</td>
+              <td>{{ s.attendance }}</td>
+              <td>{{ s.assignment }}</td>
+              <td>{{ s.exam }}</td>
+              <td><strong style="color: #fff;">{{ s.score | round(2) }}</strong></td>
+              <td><span class="grade-badge grade-{{ s.grade | lower }}">{{ s.grade }}</span></td>
+              <td>
+                <a href="{{ url_for('search', usn=s.usn) }}" class="btn-icon" title="View in Dashboard">👁️</a>
+                <a href="{{ url_for('report') }}?usn={{ s.usn }}" class="btn-icon" title="Download PDF">📄</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="empty-row">Database is completely empty. Run an evaluation to start populating records!</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="page-footer" style="margin-top: 0;">
+      <p>AI Project • Flask • SQLite • Fuzzy Logic Database • Created by Aditya Takit</p>
+    </footer>
+  </div>
+</body>
+</html>
